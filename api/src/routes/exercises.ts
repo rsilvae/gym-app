@@ -133,3 +133,40 @@ exercisesRouter.get('/last', async (req, res) => {
 
   res.json(Object.fromEntries(entries.filter((entry) => entry !== null)));
 });
+
+/**
+ * GET /exercises/history?name=Sentadilla
+ *
+ * Las últimas veces que hiciste ese ejercicio (del más reciente al más antiguo), con todas sus
+ * series, para consultarlo en medio de un entrenamiento:
+ *   [{ workoutId, routineName, finishedAt, sets: [{ weight, reps, type }, ...] }, ...]
+ * A diferencia del progreso, aquí SÍ aparecen los calentamientos: es lo que hiciste tal cual.
+ */
+const MAX_HISTORY_SESSIONS = 30;
+
+exercisesRouter.get('/history', async (req, res) => {
+  const { name } = validate(exerciseProgressQuerySchema, req.query);
+  const userId = getUserId(res.locals);
+  const nameFilter = { equals: name, mode: 'insensitive' } as const;
+
+  // Los entrenamientos más recientes en que aparece el ejercicio, con solo esas series
+  const workouts = await prisma.workout.findMany({
+    where: { userId, sets: { some: { exerciseName: nameFilter } } },
+    orderBy: { finishedAt: 'desc' },
+    take: MAX_HISTORY_SESSIONS,
+    select: {
+      id: true,
+      routineName: true,
+      finishedAt: true,
+      sets: {
+        where: { exerciseName: nameFilter },
+        orderBy: { setNumber: 'asc' },
+        select: { weight: true, reps: true, type: true },
+      },
+    },
+  });
+
+  res.json(
+    workouts.map(({ id, routineName, finishedAt, sets }) => ({ workoutId: id, routineName, finishedAt, sets })),
+  );
+});

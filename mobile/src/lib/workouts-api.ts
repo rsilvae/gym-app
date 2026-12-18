@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ExerciseHistoryEntry,
   ExerciseSummary,
   ImportResult,
   LastPerformance,
@@ -36,4 +37,8 @@ export const workoutsApi = {
   /** Un punto por entrenamiento para el gráfico de un ejercicio. */
   progress: (name: string) =>
     apiFetch<ProgressPoint[]>(`/exercises/progress?name=${encodeURIComponent(name)}`),
+
+  /** Las últimas veces que hiciste un ejercicio, con sus series. */
+  history: (name: string) =>
+    apiFetch<ExerciseHistoryEntry[]>(`/exercises/history?name=${encodeURIComponent(name)}`),
 };

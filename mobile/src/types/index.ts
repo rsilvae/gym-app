@@ -170,3 +170,11 @@ export type ProgressPoint = {
   maxReps: number;
   setCount: number;
 };
+
+/** Una vez que hiciste un ejercicio, con sus series (GET /exercises/history). */
+export type ExerciseHistoryEntry = {
+  workoutId: string;
+  routineName: string;
+  finishedAt: string;
+  sets: PerformedSet[];
+};

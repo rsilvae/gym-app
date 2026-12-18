@@ -82,6 +82,42 @@ describe('Ejercicios y progreso', () => {
     expect(progress.body).toEqual([]);
   });
 
+  it('el historial trae cada sesión con sus series, de la más reciente a la más antigua', async () => {
+    const ana = await createUser('ana@test.com');
+    const beto = await createUser('beto@test.com');
+    await request(app).post('/workouts').set(ana.auth).send(workoutOn(1, 'Sentadilla', [{ weight: 80, reps: 5 }]));
+    await request(app)
+      .post('/workouts')
+      .set(ana.auth)
+      .send(
+        sampleWorkout({
+          startedAt: '2026-11-04T10:00:00.000Z',
+          finishedAt: '2026-11-04T11:00:00.000Z',
+          exercises: [
+            { name: 'sentadilla', sets: [{ weight: 40, reps: 10, type: 'WARMUP' }, { weight: 85, reps: 5 }] },
+            { name: 'Peso muerto', sets: [{ weight: 100, reps: 5 }] },
+          ],
+        }),
+      );
+    await request(app).post('/workouts').set(beto.auth).send(workoutOn(2, 'Sentadilla', [{ weight: 50, reps: 5 }]));
+
+    const response = await request(app).get('/exercises/history?name=Sentadilla').set(ana.auth);
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(2);
+    expect(response.body[0]).toMatchObject({
+      finishedAt: '2026-11-04T11:00:00.000Z',
+      sets: [
+        { weight: 40, reps: 10, type: 'WARMUP' }, // los calentamientos sí aparecen
+        { weight: 85, reps: 5, type: 'NORMAL' },
+      ],
+    });
+    expect(response.body[0].routineName).toEqual(expect.any(String));
+    expect(response.body[1]).toMatchObject({ sets: [{ weight: 80, reps: 5 }] });
+
+    const missing = await request(app).get('/exercises/history').set(ana.auth);
+    expect(missing.status).toBe(400);
+  });
+
   it('sin token → 401', async () => {
     const response = await request(app).get('/exercises');
     expect(response.status).toBe(401);

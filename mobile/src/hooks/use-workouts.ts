@@ -12,6 +12,7 @@ import type { WorkoutInput } from '@/types';
  *   ['last-performance', names]  → "la última vez" de unos ejercicios
  *   ['exercises']                → ejercicios que hiciste alguna vez
  *   ['exercises', name]          → progreso de un ejercicio
+ *   ['exercises', name, 'history'] → historial de un ejercicio
  */
 export const workoutKeys = {
   all: ['workouts'] as const,
@@ -19,6 +20,7 @@ export const workoutKeys = {
   lastPerformance: (names: string[]) => ['last-performance', ...names] as const,
   exercises: ['exercises'] as const,
   progress: (name: string) => ['exercises', name.toLowerCase()] as const,
+  history: (name: string) => ['exercises', name.toLowerCase(), 'history'] as const,
 };
 
 export function useExercisesQuery() {
@@ -27,6 +29,15 @@ export function useExercisesQuery() {
 
 export function useExerciseProgressQuery(name: string) {
   return useQuery({ queryKey: workoutKeys.progress(name), queryFn: () => workoutsApi.progress(name) });
+}
+
+/** `enabled: false` mientras no haga falta (ej: el modal está cerrado). */
+export function useExerciseHistoryQuery(name: string, enabled = true) {
+  return useQuery({
+    queryKey: workoutKeys.history(name),
+    queryFn: () => workoutsApi.history(name),
+    enabled: enabled && name.length > 0,
+  });
 }
 
 export function useWorkoutsQuery() {

@@ -4,6 +4,7 @@ import { useEffect, useReducer, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { ExerciseHistorySheet } from '@/components/exercise-history-sheet';
 import { ExercisePicker } from '@/components/exercise-picker';
 import { ErrorView, LoadingView } from '@/components/query-status';
 import { RestDurationField } from '@/components/rest-duration-field';
@@ -124,6 +125,8 @@ function ActiveWorkout({ initialState, initialRestSeconds, initialRest }: Active
   const [picker, setPicker] = useState<{ kind: 'add' } | { kind: 'replace'; exerciseId: string } | null>(null);
   const replacingExercise =
     picker?.kind === 'replace' ? state.exercises.find((exercise) => exercise.id === picker.exerciseId) : undefined;
+  /** El historial de un ejercicio (al tocar su nombre). */
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
   // "La última vez" de cada ejercicio de la rutina (si ya los hiciste antes)
   const { data: lastPerformance } = useLastPerformanceQuery(state.exercises.map((exercise) => exercise.name));
 
@@ -362,13 +365,20 @@ Cambiaste series o ejercicios respecto a la rutina. ¿Guardar esos cambios para 
           return (
             <ThemedView key={exercise.id} type="backgroundElement" style={styles.card}>
               <View style={styles.exerciseHeader}>
-                <ThemedText
-                  type="smallBold"
-                  themeColor={done ? 'primary' : 'text'}
-                  style={[styles.exerciseName, styles.flex]}>
-                  {done ? '✓ ' : ''}
-                  {exercise.name}
-                </ThemedText>
+                {/* Tocar el nombre abre su historial, sin salir del entrenamiento */}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver historial de ${exercise.name}`}
+                  onPress={() => setHistoryFor(exercise.name)}
+                  style={({ pressed }) => [styles.flex, pressed && styles.pressed]}>
+                  <ThemedText
+                    type="smallBold"
+                    themeColor={done ? 'primary' : 'text'}
+                    style={styles.exerciseName}>
+                    {done ? '✓ ' : ''}
+                    {exercise.name}
+                  </ThemedText>
+                </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Opciones de ${exercise.name}`}
@@ -453,7 +463,7 @@ Cambiaste series o ejercicios respecto a la rutina. ¿Guardar esos cambios para 
         <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
           Los números en gris son lo que hiciste la última vez: si no escribes nada, se usan al marcar la serie.
           Toca el número de una serie para marcarla como calentamiento (W), al fallo (F) o dropset (D), o para
-          quitarla. Toca «Anterior» para copiarlo y usa ••• para reemplazar o eliminar un ejercicio.
+          quitarla. Toca «Anterior» para copiarlo, el nombre de un ejercicio para ver su historial y usa ••• para reemplazar o eliminar un ejercicio.
         </ThemedText>
 
         <Button
@@ -478,6 +488,16 @@ Cambiaste series o ejercicios respecto a la rutina. ¿Guardar esos cambios para 
         onRemove={() =>
           typeMenu && dispatch({ type: 'REMOVE_SET', exerciseId: typeMenu.exerciseId, setId: typeMenu.setId })
         }
+      />
+
+      <ExerciseHistorySheet
+        exerciseName={historyFor}
+        onClose={() => setHistoryFor(null)}
+        onOpenProgress={(name) => {
+          setHistoryFor(null);
+          // El entrenamiento sigue abierto debajo: "atrás" vuelve a él
+          router.push({ pathname: '/progress/[name]', params: { name } });
+        }}
       />
 
       <ExercisePicker
@@ -547,6 +567,9 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+  },
+  pressed: {
+    opacity: 0.6,
   },
   menuButton: {
     paddingHorizontal: Spacing.one,
